@@ -231,6 +231,12 @@ pgprRC pgprArmorWrap(const char *armortype, const char *keys, const unsigned cha
 
 pgprRC pgprArmorUnwrap(const char *armortype, const char *armor, uint8_t **pkts, size_t *pktslen);
 
+/* Unwrap all armor blocks of type armortype found in armor and return their
+ * concatenated packet streams. Blocks after the first one are skipped by
+ * pgprArmorUnwrap(); this variant keeps them all. Fails only if no block
+ * could be parsed at all (then the error of the first block is returned). */
+pgprRC pgprArmorUnwrapAll(const char *armortype, const char *armor, uint8_t **pkts, size_t *pktslen);
+
 /* digest functions */
 pgprRC pgprDigestInit(int hashalgo, pgprDigCtx *ret);
 
@@ -247,6 +253,16 @@ const char *pgprErrorStr(pgprRC rc);
 
 /* configuration and testing */
 void pgprSetFixedTime(int64_t t);
+
+/* parser leniency: by default a certificate is rejected when a subkey binding
+ * signature was made by a foreign key.  With lax mode enabled such signatures
+ * are ignored instead: the affected subkey stays unbound (it is returned
+ * without PGPRITEM_SAVED_VALID and cannot be used to verify signatures) but
+ * the rest of the certificate parses normally.  Off by default.  This is a
+ * process-wide setting: apply it before parsing, not from multiple threads
+ * with different values. */
+void pgprSetParseLax(int on);
+int pgprParseLax(void);
 
 #ifdef __cplusplus
 }

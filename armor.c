@@ -131,13 +131,17 @@ static char *r64enc(const unsigned char *data, size_t len)
     return out;
 }
 
-pgprRC pgprArmorUnwrap(const char *armortype, const char *armor, uint8_t **pkts, size_t *pktslen)
+/* Unwrap one armor block. On success *pkts and *pktslen get the decoded
+ * packets (either may be NULL to discard) and *endp points just past the
+ * END line (may be NULL). */
+static pgprRC pgprArmorUnwrapOne(const char *armortype, const char *armor,
+    uint8_t **pkts, size_t *pktslen, const char **endp)
 {
     const char *enc = NULL;
     const char *encend = NULL;
     uint8_t *dec;
     size_t declen;
-    const char *t, *te;
+    const char *t, *te, *ls;
     int pstate = 0;
     pgprRC rc = PGPR_ERROR_ARMOR_NO_BEGIN_PGP;	/* XXX assume failure */
 
@@ -153,6 +157,7 @@ pgprRC pgprArmorUnwrap(const char *armortype, const char *armor, uint8_t **pkts,
 	    te = t + strlen(t);
 	else
 	    te++;
+	ls = t;
 
 	switch (pstate) {
 	case 0:
@@ -172,16 +177,25 @@ pgprRC pgprArmorUnwrap(const char *armortype, const char *armor, uint8_t **pkts,
 	case 1:
 	    enc = NULL;
 	    if ((*t >= 'a' && *t <= 'z') || (*t >= 'A' && *t <= 'Z')) {
-		/* skip all armor keys */
-		t++;
-		while ((*t >= 'a' && *t <= 'z') || (*t >= 'A' && *t <= 'Z'))
-		    t++;
-		if (*t != ':')
-		    pstate = 0;		/* syntax error */
+		/* possible armor header line "Name: value" */
+		const char *q = t + 1;
+		while ((*q >= 'a' && *q <= 'z') || (*q >= 'A' && *q <= 'Z') ||
+		       (*q >= '0' && *q <= '9') || *q == '-')
+		    q++;
+		if (*q == ':') {
+		    /* skip all armor keys */
+		    continue;
+		}
+		/* not a header line: the base64 body starts here */
+		enc = ls;
+		pstate++;
 		continue;
 	    }
 	    if (*t != '\n' && *t != '\r') {
-		pstate = 0;
+		/* no blank line between headers and base64 body: start the
+		 * body at this line like gnupg does instead of failing */
+		enc = ls;
+		pstate++;
 		continue;
 	    }
 	    enc = te;		/* Start of encoded packets */
@@ -254,6 +268,8 @@ pgprRC pgprArmorUnwrap(const char *armortype, const char *armor, uint8_t **pkts,
 		free(dec);
 	    if (pktslen)
 		*pktslen = declen;
+	    if (endp)
+		*endp = t;
 	    rc = PGPR_OK;
 	    goto exit;
 	}
@@ -261,6 +277,77 @@ pgprRC pgprArmorUnwrap(const char *armortype, const char *armor, uint8_t **pkts,
 
 exit:
     return rc;
+}
+
+pgprRC pgprArmorUnwrap(const char *armortype, const char *armor, uint8_t **pkts, size_t *pktslen)
+{
+    return pgprArmorUnwrapOne(armortype, armor, pkts, pktslen, NULL);
+}
+
+pgprRC pgprArmorUnwrapAll(const char *armortype, const char *armor, uint8_t **pkts, size_t *pktslen)
+{
+    const char *p;
+    uint8_t *out = NULL;
+    size_t outl = 0, cap = 0;
+    int nblocks = 0;
+    pgprRC rc = PGPR_ERROR_ARMOR_NO_BEGIN_PGP;
+
+    if (pkts)
+	*pkts = NULL;
+    if (pktslen)
+	*pktslen = 0;
+    if (!armortype || !armor || !*armor)
+	return rc;
+
+    p = armor;
+    while (*p) {
+	uint8_t *dec = NULL;
+	size_t declen = 0;
+	const char *end = NULL;
+
+	rc = pgprArmorUnwrapOne(armortype, p, &dec, &declen, &end);
+	if (rc != PGPR_OK)
+	    break;
+	if (dec && declen) {
+	    if (outl + declen > MAX_ARMOR_BYTES || outl + declen < outl) {
+		free(dec);
+		rc = PGPR_ERROR_NO_MEMORY;
+		break;
+	    }
+	    if (outl + declen > cap) {
+		uint8_t *newout = pgprMalloc(outl + declen + (declen >> 2) + 1);
+		if (!newout) {
+		    free(dec);
+		    rc = PGPR_ERROR_NO_MEMORY;
+		    break;
+		}
+		if (out) {
+		    memcpy(newout, out, outl);
+		    free(out);
+		}
+		cap = outl + declen + (declen >> 2) + 1;
+		out = newout;
+	    }
+	    memcpy(out + outl, dec, declen);
+	    outl += declen;
+	}
+	free(dec);
+	nblocks++;
+	p = end;
+    }
+    if (nblocks > 0 && rc != PGPR_OK)
+	rc = PGPR_OK;	/* keep the blocks parsed before the error */
+    if (nblocks == 0) {
+	free(out);
+	return rc == PGPR_OK ? PGPR_ERROR_ARMOR_NO_BEGIN_PGP : rc;
+    }
+    if (pkts)
+	*pkts = out;
+    else
+	free(out);
+    if (pktslen)
+	*pktslen = outl;
+    return PGPR_OK;
 }
 
 pgprRC pgprArmorWrap(const char *armortype, const char *keys, const unsigned char *s, size_t ns, char **armorp)

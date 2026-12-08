@@ -476,6 +476,24 @@ feature(int argc, char **argv)
     return 0;
 }
 
+static int
+dearmorall(int argc, char **argv)
+{
+    pgprRC rc;
+    char *armor = NULL;
+    unsigned char *data = NULL;
+    size_t datal;
+    if (argc != 3)
+	die("usage: testpgpr dearmorall <type> <file>");
+    armor = slurp(argv[2], NULL);
+    if ((rc = pgprArmorUnwrapAll(argv[1], armor, &data, &datal)) != PGPR_OK)
+	die_rc("unwrapall error", rc);
+    printhex(NULL, data, datal);
+    free(data);
+    free(armor);
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     pgprRC rc;
@@ -508,6 +526,8 @@ int main(int argc, char **argv)
 	st = enarmor(argc - 1, argv + 1);
     } else if (!strcmp(argv[1], "dearmor")) {
 	st = dearmor(argc - 1, argv + 1);
+    } else if (!strcmp(argv[1], "dearmorall")) {
+	st = dearmorall(argc - 1, argv + 1);
     } else if (!strcmp(argv[1], "digest")) {
 	st = digest(argc - 1, argv + 1);
     } else if (!strcmp(argv[1], "merge")) {
