@@ -1,0 +1,24 @@
+libFuzzer targets for the libpgpr parsers (built with ASan + UBSan).
+
+  fuzz_pubkey     pgprPubkeyParse (strict/lax), pgprPubkeyParseSubkeys,
+                  pgprPubkeyCertLen, pgprPubkeyKeyID, pgprPubkeyFingerprint
+  fuzz_signature  pgprSignatureParse, pgprVerifySignatureNoKey and
+                  pgprVerifySignature against the test suite keys
+  fuzz_armor      pgprArmorUnwrap / pgprArmorUnwrapAll, wrap/unwrap round trip
+  fuzz_merge      pgprPubkeyMerge of two certificates (input: 2 byte length
+                  of the first one, 1 byte lax flag, both certificates)
+
+Each target is built twice, against libgcrypt and against OpenSSL.
+
+  fuzz/build.sh [outdir]          build (needs clang with libFuzzer,
+                                  default outdir: build-fuzz)
+  fuzz/make-seeds.py DIR FILE...  seed corpora from armored keys/signatures
+  fuzz/run.sh SECONDS [outdir]    run all targets in parallel; crashes go
+                                  to <outdir>/findings/<target>-<backend>/
+
+Example:
+  fuzz/build.sh
+  fuzz/make-seeds.py build-fuzz/seeds $(find test -name '*.asc' -o -name '*.key')
+  fuzz/run.sh 600
+
+Reproduce a finding: build-fuzz/fuzz_<target>-<backend> <crash-file>

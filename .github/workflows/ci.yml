@@ -44,3 +44,25 @@ jobs:
         run:  |
           cd build
           make test
+  sanitize:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        openssl: [ 'TRUE', 'FALSE' ]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup
+        run:  |
+          sudo apt-get install cmake libssl-dev libgcrypt20-dev
+      - name: Build
+        run:  |
+          mkdir build
+          cd build
+          CFLAGS="-g -O1 -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer" \
+          LDFLAGS="-fsanitize=address,undefined" \
+          cmake -DWITH_OPENSSL=${{ matrix.openssl }} -DCMAKE_VERBOSE_MAKEFILE=TRUE ..
+          make
+      - name: Test
+        run:  |
+          cd build
+          make test
