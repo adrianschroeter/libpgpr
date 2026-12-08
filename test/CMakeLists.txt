@@ -1,6 +1,16 @@
 ADD_EXECUTABLE (testpgpr testpgpr.c)
 TARGET_LINK_LIBRARIES (testpgpr libpgpr)
 
+# check that the public header works in a C++ translation unit
+INCLUDE (CheckLanguage)
+CHECK_LANGUAGE (CXX)
+IF (CMAKE_CXX_COMPILER)
+    ENABLE_LANGUAGE (CXX)
+    ADD_EXECUTABLE (cxx_include cxx_include.cc)
+    TARGET_LINK_LIBRARIES (cxx_include libpgpr)
+    ADD_TEST (NAME cxx_include COMMAND cxx_include)
+ENDIF ()
+
 ADD_EXECUTABLE (runtest runtest.c)
 
 FILE(GLOB tests "${CMAKE_CURRENT_SOURCE_DIR}/[_a-zA-Z0-9]*/[_a-zA-Z0-9]*.t")

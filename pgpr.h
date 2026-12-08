@@ -1,3 +1,10 @@
+#ifndef _PGPR_H
+#define _PGPR_H
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 #include <stdint.h>
 #include <stdlib.h>
 
@@ -240,3 +247,9 @@ const char *pgprErrorStr(pgprRC rc);
 
 /* configuration and testing */
 void pgprSetFixedTime(int64_t t);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* _PGPR_H */
