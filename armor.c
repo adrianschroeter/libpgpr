@@ -241,6 +241,7 @@ static pgprRC pgprArmorUnwrapOne(const char *armortype, const char *armor,
 	    }
 	    if (enc == 0 || enc > encend || ((*enc == '=' || *enc == '-') && enc != encend)) {
 		rc = PGPR_ERROR_ARMOR_BODY_DECODE;
+		free(dec);
 		goto exit;
 	    }
 	    if (*encend == '=') {
@@ -250,6 +251,7 @@ static pgprRC pgprArmorUnwrapOne(const char *armortype, const char *armor,
 
 		if (r64dec1(encend + 1, &crcpkt, &crceof) == 0 || crceof != 0 || (encend[5] != '\n' && encend[5] != '\r')) {
 		    rc = PGPR_ERROR_ARMOR_CRC_DECODE;
+		    free(dec);
 		    goto exit;
 		}
 		crc = r64crc(dec, declen);
