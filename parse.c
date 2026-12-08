@@ -53,7 +53,7 @@ static inline unsigned int pgprGrab2(const uint8_t *s)
 
 static inline unsigned int pgprGrab4(const uint8_t *s)
 {
-    return s[0] << 24 | s[1] << 16 | s[2] << 8 | s[3];
+    return (unsigned int)s[0] << 24 | (unsigned int)s[1] << 16 | (unsigned int)s[2] << 8 | s[3];
 }
 
 static uint8_t curve_oids[] = {
