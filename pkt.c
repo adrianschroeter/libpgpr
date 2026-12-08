@@ -185,6 +185,8 @@ pgprRC pgprPubkeyCertLen(const uint8_t *pkts, size_t pktslen, size_t *certlen)
     const uint8_t *pend = pkts + pktslen;
     pgprPkt pkt;
 
+    if (certlen)
+	*certlen = 0;
     while (p < pend) {
 	if (pgprDecodePkt(p, (pend - p), &pkt))
 	    return PGPR_ERROR_CORRUPT_PGP_PACKET;
